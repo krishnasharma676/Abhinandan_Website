@@ -1,18 +1,15 @@
-import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { motion } from 'framer-motion';
 import { MessageCircle } from 'lucide-react';
 import { BRAND_CONFIG } from '../../config/brand';
 import MagneticButton from '../common/MagneticButton';
-
-const InteractiveGiftBox3D = lazy(() => import('./InteractiveGiftBox3D'));
+import InteractiveRibbon from './InteractiveRibbon';
 
 gsap.registerPlugin(ScrollTrigger);
 
 export default function HeroSection({ children }) {
-  const [isUnboxed, setIsUnboxed] = useState(false);
-  const [isBoxActive, setIsBoxActive] = useState(true);
   const [reducedMotion, setReducedMotion] = useState(false);
 
   useEffect(() => {
@@ -33,9 +30,11 @@ export default function HeroSection({ children }) {
   const topWaveRef = useRef(null);
   const heroBgRef = useRef(null);
   const heroCopyRef = useRef(null);
-  const boxWrapperRef = useRef(null);
-  const boxInnerRef = useRef(null);
-  const zoomWordRef = useRef(null);
+  const ribbonWrapperRef = useRef(null);
+  const ribbonInnerRef = useRef(null);
+  const ribbonPartsRef = useRef(null);
+  const verticalSplitLeftRef = useRef(null);
+  const verticalSplitRightRef = useRef(null);
   const portalColumnRef = useRef(null);
   const portalTopRef = useRef(null);
   const portalBottomRef = useRef(null);
@@ -51,11 +50,8 @@ export default function HeroSection({ children }) {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
     const syncStageState = (progress, isDone) => {
-      const portalOpen = progress >= 0.52;
+      const portalOpen = progress >= 0.56;
       const splitStarted = progress >= 0.74;
-      const nextBoxActive = progress < 0.42;
-
-      setIsBoxActive((prev) => (prev === nextBoxActive ? prev : nextBoxActive));
 
       if (portalColumnRef.current) {
         portalColumnRef.current.style.pointerEvents =
@@ -76,6 +72,7 @@ export default function HeroSection({ children }) {
     };
 
     const ctx = gsap.context(() => {
+      const parts = ribbonPartsRef.current || {};
       const tl = gsap.timeline({
         scrollTrigger: {
           id: 'hero-stage',
@@ -95,7 +92,7 @@ export default function HeroSection({ children }) {
         },
       });
 
-      // Phase 1 (0.00 -> 0.22): Scallop fades, BG zooms, hero copy lifts, 3D box centers
+      // Phase 1 & 2 (0.00 -> 0.44): Full-width horizontal Rassi + Bow glide to center, ZOOM together, and Bow UNTIES cleanly
       tl.to(
         topWaveRef.current,
         { opacity: 0, y: -16, duration: 0.12, ease: 'power1.out' },
@@ -103,7 +100,7 @@ export default function HeroSection({ children }) {
       )
         .to(
           heroBgRef.current,
-          { scale: 1.2, duration: 0.36, ease: 'power1.out' },
+          { scale: 1.2, duration: 0.38, ease: 'power1.out' },
           0
         )
         .to(
@@ -112,101 +109,177 @@ export default function HeroSection({ children }) {
           0
         )
         .to(
-          boxWrapperRef.current,
+          ribbonWrapperRef.current,
           { top: '50%', duration: 0.22, ease: 'power2.out' },
           0
         )
         .to(
-          boxInnerRef.current,
+          ribbonInnerRef.current,
           {
-            scale: () => (window.innerWidth < 768 ? 1.12 : 1.24),
-            duration: 0.22,
+            scale: () => (window.innerWidth < 768 ? 1.25 : 1.4),
+            duration: 0.2,
             ease: 'power2.out',
           },
           0
+        )
+        .to(
+          ribbonInnerRef.current,
+          {
+            scale: () => (window.innerWidth < 768 ? 2.35 : 3.0),
+            duration: 0.24,
+            ease: 'power2.inOut',
+          },
+          0.2
+        )
+        .to(
+          ribbonWrapperRef.current,
+          { pointerEvents: 'none', duration: 0.01 },
+          0.18
         );
 
-      // Phase 2 (0.22 -> 0.34): 3D Gift Box swells toward camera & clears out
+      // Untie & open bow loops/tails cleanly outward into the zoomed horizontal ribbon strap ("khul raha ho")
+      if (parts.leftLoop && parts.rightLoop) {
+        tl.to(
+          parts.leftLoop,
+          { x: -75, y: -10, scaleX: 1.48, scaleY: 0.46, rotate: -22, duration: 0.32, ease: 'power2.inOut' },
+          0.04
+        )
+          .to(
+            parts.rightLoop,
+            { x: 75, y: -10, scaleX: 1.48, scaleY: 0.46, rotate: 22, duration: 0.32, ease: 'power2.inOut' },
+            0.04
+          )
+          .to(
+            [parts.leftLoop, parts.rightLoop],
+            { opacity: 0, duration: 0.14, ease: 'power1.in' },
+            0.28
+          );
+      }
+      if (parts.leftTail && parts.rightTail) {
+        tl.to(
+          parts.leftTail,
+          { x: -65, rotate: 42, scaleY: 1.15, opacity: 0, duration: 0.34, ease: 'power2.inOut' },
+          0.04
+        ).to(
+          parts.rightTail,
+          { x: 65, rotate: -42, scaleY: 1.15, opacity: 0, duration: 0.34, ease: 'power2.inOut' },
+          0.04
+        );
+      }
+      if (parts.knot) {
+        tl.to(
+          parts.knot,
+          { scaleX: 1.75, scaleY: 0.48, opacity: 0.15, duration: 0.34, ease: 'power2.inOut' },
+          0.08
+        );
+      }
+
+      // Phase 3 (0.40 -> 0.56): Zoomed horizontal Rassi rotates cleanly VERTICAL (90deg) down 50% center
       tl.to(
-        boxInnerRef.current,
-        { scale: 1.65, opacity: 0, duration: 0.12, ease: 'power2.in' },
-        0.22
-      ).to(
-        boxWrapperRef.current,
-        { pointerEvents: 'none', duration: 0.01 },
-        0.28
-      );
-
-      // Phase 3 (0.28 -> 0.54): "UNBOX ABHINANDAN" zooms massively past camera
-      tl.fromTo(
-        zoomWordRef.current,
-        { scale: 0.24, opacity: 0, letterSpacing: '0.24em' },
+        ribbonInnerRef.current,
         {
-          scale: () => (window.innerWidth < 768 ? 1.02 : 1.18),
-          opacity: 1,
-          letterSpacing: '0.02em',
-          duration: 0.13,
-          ease: 'power2.out',
+          rotation: 90,
+          scale: () => (window.innerWidth < 768 ? 2.5 : 3.2),
+          duration: 0.16,
+          ease: 'power2.inOut',
         },
-        0.28
-      ).to(
-        zoomWordRef.current,
-        {
-          scale: () => (window.innerWidth < 768 ? 5.2 : 7.8),
-          opacity: 0,
-          duration: 0.13,
-          ease: 'power2.in',
-        },
-        0.41
+        0.40
       );
+      if (parts.knot) {
+        tl.to(
+          parts.knot,
+          { opacity: 0, duration: 0.08, ease: 'power1.out' },
+          0.42
+        );
+      }
+      if (parts.strap) {
+        tl.to(
+          parts.strap,
+          { scaleY: 0.34, duration: 0.16, ease: 'power2.out' },
+          0.40
+        );
+      }
 
-      // Phase 4 (0.48 -> 0.65): Solid pure-white portal opens horizontally (zero seam shadow)
+      // Phase 4 (0.54 -> 0.72): Vertical Ribbon unzips horizontally from dead center -> #hero-subcontent opens left & right!
       tl.fromTo(
-        portalColumnRef.current,
-        { clipPath: 'inset(0% 50% 0% 50%)', opacity: 1 },
-        { clipPath: 'inset(0% 0% 0% 0%)', duration: 0.17, ease: 'power3.inOut' },
-        0.48
-      ).to(
-        stageBgLayerRef.current,
-        { opacity: 0, duration: 0.03 },
-        0.66
-      );
+        [verticalSplitLeftRef.current, verticalSplitRightRef.current],
+        { opacity: 0, x: 0 },
+        { opacity: 1, duration: 0.04, ease: 'power1.out' },
+        0.52
+      )
+        .to(
+          ribbonInnerRef.current,
+          { opacity: 0, duration: 0.05, ease: 'power1.out' },
+          0.55
+        )
+        .fromTo(
+          portalColumnRef.current,
+          { clipPath: 'inset(0% 50% 0% 50%)', opacity: 1 },
+          { clipPath: 'inset(0% 0% 0% 0%)', duration: 0.18, ease: 'power3.inOut' },
+          0.54
+        )
+        .to(
+          verticalSplitLeftRef.current,
+          {
+            x: () => -((curtainLayerRef.current?.offsetWidth || window.innerWidth) / 2) - 8,
+            duration: 0.18,
+            ease: 'power3.inOut',
+          },
+          0.54
+        )
+        .to(
+          verticalSplitRightRef.current,
+          {
+            x: () => (curtainLayerRef.current?.offsetWidth || window.innerWidth) / 2 + 8,
+            duration: 0.18,
+            ease: 'power3.inOut',
+          },
+          0.54
+        )
+        .to(
+          [verticalSplitLeftRef.current, verticalSplitRightRef.current],
+          { opacity: 0, duration: 0.04 },
+          0.71
+        )
+        .to(
+          stageBgLayerRef.current,
+          { opacity: 0, duration: 0.03 },
+          0.72
+        );
 
-      // Phase 5a (0.69 -> 0.76): Glowing Horizontal Center Cut slices across exact 50%
+      // Phase 5a (0.72 -> 0.77): Glowing Horizontal Center Cut slices across exact 50%
       tl.fromTo(
         cutBladeRef.current,
         { scaleX: 0, opacity: 0 },
-        { scaleX: 1, opacity: 1, duration: 0.07, ease: 'power2.out' },
-        0.69
-      )
-        // Fade subtle cut-edge shadows in ONLY once the cut opens (invisible before scroll!)
-        .to(
-          [topEdgeRef.current, bottomEdgeRef.current],
-          { opacity: 1, duration: 0.04, ease: 'power1.out' },
-          0.74
-        );
+        { scaleX: 1, opacity: 1, duration: 0.05, ease: 'power2.out' },
+        0.72
+      ).to(
+        [topEdgeRef.current, bottomEdgeRef.current],
+        { opacity: 1, duration: 0.04, ease: 'power1.out' },
+        0.74
+      );
 
-      // Phase 5b (0.76 -> 1.00): Vertical Split opens straight up & down revealing Hampers underneath
+      // Phase 5b (0.77 -> 1.00): Vertical Split opens straight up & down revealing Hampers underneath
       tl.to(
         cutBladeRef.current,
         { opacity: 0, duration: 0.04, ease: 'power1.out' },
-        0.76
+        0.77
       )
         .to(
           portalTopRef.current,
-          { yPercent: -104, ease: 'power2.inOut', duration: 0.24 },
-          0.76
+          { yPercent: -104, ease: 'power2.inOut', duration: 0.23 },
+          0.77
         )
         .to(
           portalBottomRef.current,
-          { yPercent: 104, ease: 'power2.inOut', duration: 0.24 },
-          0.76
+          { yPercent: 104, ease: 'power2.inOut', duration: 0.23 },
+          0.77
         )
         .fromTo(
           showcaseLayerRef.current,
           { scale: 0.91, opacity: 0 },
           { scale: 1, opacity: 1, ease: 'power2.out', duration: 0.24 },
-          0.74
+          0.75
         );
     }, stageTriggerRef);
 
@@ -329,39 +402,41 @@ export default function HeroSection({ children }) {
             </div>
 
             <div
-              ref={boxWrapperRef}
-              className="absolute top-[65%] sm:top-[71%] lg:top-[70%] inset-x-0 mx-auto -translate-y-1/2 w-64 sm:w-52 md:w-56 lg:w-[250px] xl:w-[275px] h-56 sm:h-48 md:h-52 lg:h-[220px] xl:h-[245px] z-30 pointer-events-auto"
+              ref={ribbonWrapperRef}
+              className="absolute top-[54%] sm:top-[71%] lg:top-[70%] inset-x-0 -translate-y-1/2 w-full h-52 sm:h-48 md:h-52 lg:h-[220px] xl:h-[245px] z-30 pointer-events-auto"
             >
-              <div ref={boxInnerRef} className="w-full h-full flex items-center justify-center will-change-transform">
+              <div ref={ribbonInnerRef} className="w-full h-full flex items-center justify-center will-change-transform origin-center">
                 <motion.div
                   initial={{ opacity: 0, y: 24, scale: 0.9 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   transition={{ type: 'spring', stiffness: 180, damping: 18, delay: 0.12 }}
                   className="w-full h-full flex items-center justify-center"
                 >
-                  <Suspense fallback={null}>
-                    <InteractiveGiftBox3D
-                      isUnboxed={isUnboxed}
-                      isActive={isBoxActive}
-                      onToggleUnbox={setIsUnboxed}
-                    />
-                  </Suspense>
+                  <InteractiveRibbon ref={ribbonPartsRef} />
                 </motion.div>
               </div>
             </div>
-
-            <div
-              ref={zoomWordRef}
-              className="absolute inset-0 z-20 flex flex-col items-center justify-center text-center pointer-events-none select-none opacity-0 px-4 will-change-transform"
-            >
-              <span className="font-serif text-4xl sm:text-7xl md:text-8xl lg:text-[108px] font-normal leading-[0.9] tracking-tight text-[#351C4E] uppercase">
-                UNBOX
-              </span>
-              <span className="font-serif text-4xl sm:text-7xl md:text-8xl lg:text-[108px] font-normal leading-[0.9] tracking-tight text-[#FB1443] uppercase">
-                ABHINANDAN
-              </span>
-            </div>
           </div>
+
+          {/* PHASE 4 Twin Vertical Crimson Ribbon Seam Halves parting left & right horizontally */}
+          <div
+            ref={verticalSplitLeftRef}
+            className="pointer-events-none absolute top-0 bottom-0 left-1/2 -ml-3 sm:-ml-3.5 w-3 sm:w-3.5 z-50 opacity-0 border-l border-[#FFE885]/70 will-change-transform"
+            style={{
+              background: 'linear-gradient(90deg, #9C0626 0%, #FB1443 55%, #FF829E 100%)',
+              boxShadow: '-8px 0 22px rgba(251,20,67,0.42)',
+            }}
+            aria-hidden="true"
+          />
+          <div
+            ref={verticalSplitRightRef}
+            className="pointer-events-none absolute top-0 bottom-0 left-1/2 w-3 sm:w-3.5 z-50 opacity-0 border-r border-[#FFE885]/70 will-change-transform"
+            style={{
+              background: 'linear-gradient(90deg, #FF829E 0%, #FB1443 45%, #9C0626 100%)',
+              boxShadow: '8px 0 22px rgba(251,20,67,0.42)',
+            }}
+            aria-hidden="true"
+          />
 
           {/* PHASE 4 & 5: Pure Seamless Solid White Surface Before Cut -> Vertical Split Shutters on Scroll */}
           <div
