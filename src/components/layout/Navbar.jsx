@@ -96,10 +96,10 @@ export default function Navbar() {
   return (
     <>
       <header
-        className={`sticky top-0 z-40 w-full h-[76px] flex items-center transition-all duration-300 bg-white ${
+        className={`sticky top-0 z-40 w-full h-[76px] flex items-center transition-colors duration-300 ${
           showNavItems
-            ? 'shadow-md border-b border-stone-200/80'
-            : 'border-b border-transparent shadow-none'
+            ? 'bg-white shadow-md border-b border-stone-200/80'
+            : 'bg-[#FAF0EC] border-b border-transparent shadow-none'
         }`}
       >
         <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8">
